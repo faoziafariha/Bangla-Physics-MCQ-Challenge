@@ -4,6 +4,9 @@ An interactive demo for exploring Bengali physics MCQs and the LLM evaluation wo
 
 ## Demo
 
+
+url - https://bangla-physics-mcq-challenge.onrender.com/
+
 The web app provides a Bengali question playground, dataset statistics, answer distribution, API documentation, and a transparent prediction endpoint. The default prediction endpoint is a deterministic **demo baseline** so the app runs without a GPU or paid API credential. It does not run Qwen3 and should not be represented as a model evaluation. The 82% zero-shot score below is a result reported in the original notebook.
 
 ## Run locally
