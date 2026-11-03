@@ -1,156 +1,92 @@
-# 🧠 Reasoning in Low-Resource Languages  
-### **A Case Study on Bengali Physics MCQs with LLMs**
+# Bangla Physics Bench
 
+An interactive demo for exploring Bengali physics MCQs and the LLM evaluation workflow in the accompanying research notebook. The original study covers a low-resource language and structured reasoning task with a dataset of 1,500 labeled training questions and 200 unlabeled test questions.
 
----
+## Demo
 
-## 📌 Introduction
+The web app provides a Bengali question playground, dataset statistics, answer distribution, API documentation, and a transparent prediction endpoint. The default prediction endpoint is a deterministic **demo baseline** so the app runs without a GPU or paid API credential. It does not run Qwen3 and should not be represented as a model evaluation. The 82% zero-shot score below is a result reported in the original notebook.
 
-This project explores how modern Large Language Models (LLMs) perform on **Bengali Physics Multiple-Choice Questions (MCQs)** — a low-resource language and a highly structured reasoning task.
+## Run locally
 
-The goal is to build an automated **Bengali Physics Question Answering System** that:
+Requires Python 3.11+.
 
-- Evaluates small and mid-sized LLMs on structured physics MCQs  
-- Demonstrates how **prompt engineering**, **regex-driven decoding**, and **lightweight preprocessing** improve accuracy  
-- Works effectively in a constrained, low-resource setting  
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\Activate.ps1
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app:app --reload
+```
 
----
+Open <http://localhost:8000>. Interactive API docs are at <http://localhost:8000/docs>.
 
-## 📂 Dataset Description
+## Run with Docker
 
-Competition dataset includes three files:
+```bash
+docker compose up --build
+```
 
-- **train.csv** — Bengali Physics MCQs with correct answers  
-- **test.csv** — Unlabeled MCQs for prediction  
-- **sample_submission.csv** — Required format for final output  
+Open <http://localhost:8000>. Set `DEMO_ANSWER=B` (A, B, C, or D) in the environment to change the predictable demonstration choice.
 
-### **Column Overview**
-| Column | Description |
-|--------|-------------|
-| `id` | Unique identifier |
-| `question` | Bangla physics question |
-| `options` | List of four options (A–D) |
-| `answer` | Correct option (A/B/C/D) *(only in train.csv)* |
+## API
 
-### **Dataset Size**
-- **1500 training samples**  
-- **200 test samples**  
-- Questions cover:
-  - Mechanics  
-  - Thermodynamics  
-  - Optics  
-  - Electromagnetism  
-  - Modern Physics  
+| Route | Purpose |
+|---|---|
+| `GET /health` | Container health check and dataset counts |
+| `GET /api/stats` | Training/test counts and training answer distribution |
+| `GET /api/questions?split=train&limit=20&offset=0` | Paginated dataset questions; split is `train` or `test` |
+| `POST /api/predict` | Demo prediction for a question and four options |
+| `POST /api/upload?split=train` | Upload validated training CSV (multipart field `file`) |
+| `POST /api/upload?split=test` | Upload validated test CSV (multipart field `file`) |
+| `GET /api/benchmark?limit=100` | Labeled 25% uniform-random reference, not an LLM result |
+| `GET /docs` | Interactive OpenAPI documentation |
 
----
+Example request:
 
-## 📊 Dataset Analysis
+```json
+{"question":"একটি উদাহরণ প্রশ্ন","options":["প্রথম","দ্বিতীয়","তৃতীয়","চতুর্থ"]}
+```
 
-- All samples are **Bengali-language Physics MCQs**  
-- Each instance contains:
-  - A conceptual or numerical physics question  
-  - Exactly four answer choices  
-- Content difficulty ranges from **high school to early undergraduate level**
+Dataset CSVs are included in `Data/` and copied into the container image. If they are missing from a checkout, the API still starts with empty question lists and accepts replacement files through `/docs` → `POST /api/upload`. Uploads must use the original columns (`id,question,options,answer` for train; `id,question,options` for test). Uploads in Docker Compose are persisted in its `dataset` volume. For GitHub, ensure both CSV files are committed: `git add Data/train.csv Data/test.csv`.
 
----
+## CI/CD
 
-## 🎯 Problem Statement
+- `.github/workflows/ci.yml` validates API behavior and the expected dataset dimensions on pushes and pull requests, then builds the Docker image.
+- `.github/workflows/publish.yml` builds and publishes `ghcr.io/<owner>/<repository>` on pushes to `main` and version tags. It uses GitHub's automatically provided `GITHUB_TOKEN`; enable Actions and package publishing in the repository settings.
 
-To build a system that **accurately answers Bengali Physics MCQs** in a **low-resource setting**.
+To deploy the published image on a VPS or container platform:
 
-### Key Challenges:
-- LLMs struggle with structured MCQs, especially in non-English languages  
-- Zero-shot performance varies heavily based on prompt design  
-- Bengali-specific formatting and parsing inconsistencies  
-- Dataset contains malformed option strings  
+```bash
+docker run -d --name bangla-physics-bench --restart unless-stopped -p 8000:8000 ghcr.io/OWNER/REPOSITORY:main
+```
 
----
+For a polished CV demo, add the hosted URL and repository URL to the top of this README after deployment. Hosting requires a GitHub repository and a container host; this local project cannot create an externally hosted URL by itself.
 
-## ⚙️ Workflow Summary
+## Research notebook
 
-1. Load and preprocess dataset  
-2. Parse option lists & clean broken rows  
-3. Apply structured prompt template  
-4. Run **Qwen3-14B** for inference  
-5. Extract final answer using regex  
-6. Generate `submission.csv` for competition  
+`Bangla Physics MCQ Challenge.ipynb` contains the original Qwen3-14B, 4-bit Unsloth inference workflow, prompt/decoding logic, and reported experiment results. It expects the competition CSV files and GPU environment referenced in its cells. The interactive app reuses the checked-in `Data/train.csv` and `Data/test.csv`, including its robust parsing of malformed option strings. The test split has no labels; avoid using it to claim accuracy.
 
----
+## Architecture
 
-## 🧹 Data Preprocessing
+```text
+Browser → FastAPI → CSV dataset
+                  ├─ /api/questions
+                  ├─ /api/stats
+                  └─ /api/predict (demo baseline)
+GitHub Actions → validation → Docker build → GHCR publish
+```
 
-To ensure consistent parsing:
-
-- Fixed malformed option lists using regex  
-- Standardized option formatting (A–D always present)  
-- Repaired broken input rows with fallbacks  
-- Cleaned special characters and spacing  
-- Reduced ambiguity for downstream prompt application  
-
----
-
-## 🧠 Prompt Design
-
-A carefully structured prompt was designed to guide the LLM toward **precise**, **step-based**, and **minimal** output.
-
-### **Prompt Goals**
-- Step-by-step reasoning for numerical problems  
-- Concise explanations for conceptual ones  
-- Output **only** the final answer (single letter A–D)  
-- Avoid unnecessary elaboration
-
-
----
-
-
-
-## 🤖 Model & Inference Setup
-
-### **Model Used**
-- **Qwen3-14B** Multilingual LLM  
-- Chosen for balance between reasoning ability and resource constraints  
-
-### **Inference Settings**
-
-| Hyperparameter | Value |
-|----------------|-------|
-| Temperature | 0.05 |
-| Max New Tokens | 3000 |
-| Top P | 0.90 |
-| Top K | 60 |
-| Sampling | True |
-
-### **Decoding**
-- Applied **two-stage regex extraction** to ensure valid A/B/C/D output  
-
----
-
-## 📈 Results Analysis
+## Research result reported in notebook
 
 | Method | Accuracy |
-|--------|----------|
-| **Zero-Shot** | **82.00%** |
-| Few-Shot | 62.00% |
-| Chain-of-Thought | 74.00% |
-| Fine-Tuned (LoRA) | 72.00% |
+|---|---:|
+| Zero-shot | 82% |
+| Few-shot | 62% |
+| Chain-of-thought | 74% |
+| Fine-tuned (LoRA) | 72% |
 
+These are notebook-reported results and are shown for research context, not recalculated by the web demo.
 
+## Team
 
-## 📌 Competition Rules Followed
-
-✔ Only open-source models allowed  
-✔ External translation allowed (open-source only)  
-✔ No paid/API models (OpenAI, Claude, Gemini not allowed)  
-✔ No external physics datasets  
-✔ Cloud GPUs permitted  
-
----
-
-## 👥 Team — Agents_1223
-
-- **Arpita Mallik – CUET**  
-- **Faozia Fariha – CUET**
-
----
-
-
+Agents_1223 — Arpita Mallik and Faozia Fariha (CUET)

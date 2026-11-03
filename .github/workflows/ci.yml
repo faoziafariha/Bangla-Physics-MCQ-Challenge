@@ -1,0 +1,41 @@
+name: CI
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Validate API and dataset
+        run: |
+          python - <<'PY'
+          from fastapi.testclient import TestClient
+          from app import app
+          client = TestClient(app)
+          assert client.get('/health').json()['status'] == 'ok'
+          stats = client.get('/api/stats').json()
+          assert stats['train_count'] == 1500
+          assert stats['test_count'] == 200
+          assert len(client.get('/api/questions').json()['items'][0]['options']) == 4
+          assert client.post('/api/predict', json={'question':'পরীক্ষা','options':['ক','খ','গ','ঘ']}).status_code == 200
+          assert client.get('/').status_code == 200
+          print('API and dataset checks passed')
+          PY
+  docker:
+    runs-on: ubuntu-latest
+    needs: validate
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build container image
+        run: docker build -t bangla-physics-bench:${{ github.sha }} .
