@@ -1,13 +1,13 @@
 # Bangla Physics Bench
 
-An interactive demo for exploring Bengali physics MCQs and the LLM evaluation workflow in the accompanying research notebook. The original study covers a low-resource language and structured reasoning task with a dataset of 1,500 labeled training questions and 200 unlabeled test questions.
+An interactive demo for exploring Bengali physics MCQs and the LLM evaluation workflow in the accompanying research notebook. The competition dataset contains 1,500 labeled training questions and 200 unlabeled test questions. The checked-in notebook runs Qwen3-14B inference on the 200 test questions; it does not train on or evaluate predictions over the 1,500 training questions.
 
 ## Demo
 
 
 url - https://bangla-physics-mcq-challenge.onrender.com/
 
-The web app provides a Bengali question playground, dataset statistics, answer distribution, API documentation, and a transparent prediction endpoint. The default prediction endpoint is a deterministic **demo baseline** so the app runs without a GPU or paid API credential. It does not run Qwen3 and should not be represented as a model evaluation. The 82% zero-shot score below is a result reported in the original notebook.
+The web app provides a Bengali question playground, dataset statistics, answer distribution, API documentation, and a transparent prediction endpoint. The default prediction endpoint is a deterministic **demo baseline** so the app runs without a GPU or paid API credential. It does not run Qwen3 and should not be represented as a model evaluation. The team reports an 82% Kaggle score for its zero-shot submission; this score is externally evaluated and is not calculated by the notebook or web app.
 
 ## Run locally
 
@@ -63,11 +63,10 @@ To deploy the published image on a VPS or container platform:
 docker run -d --name bangla-physics-bench --restart unless-stopped -p 8000:8000 ghcr.io/OWNER/REPOSITORY:main
 ```
 
-For a polished CV demo, add the hosted URL and repository URL to the top of this README after deployment. Hosting requires a GitHub repository and a container host; this local project cannot create an externally hosted URL by itself.
 
 ## Research notebook
 
-`Bangla Physics MCQ Challenge.ipynb` contains the original Qwen3-14B, 4-bit Unsloth inference workflow, prompt/decoding logic, and reported experiment results. It expects the competition CSV files and GPU environment referenced in its cells. The interactive app reuses the checked-in `Data/train.csv` and `Data/test.csv`, including its robust parsing of malformed option strings. The test split has no labels; avoid using it to claim accuracy.
+`Bangla Physics MCQ Challenge.ipynb` contains the Qwen3-14B, 4-bit Unsloth inference workflow and prompt/decoding logic. It expects the competition CSV files and GPU environment referenced in its cells. The interactive app reuses the checked-in `Data/train.csv` and `Data/test.csv`, including its robust parsing of malformed option strings. The test split has no local answer labels. The notebook exports `submission.csv` for external scoring and `detailed_predictions.csv` for inspection; it does not calculate test accuracy. It configures LoRA adapters but includes no adapter-training loop.
 
 ## Architecture
 
@@ -79,17 +78,13 @@ Browser → FastAPI → CSV dataset
 GitHub Actions → validation → Docker build → GHCR publish
 ```
 
-## Research result reported in notebook
+## Results and evidence
 
-| Method | Accuracy |
-|---|---:|
-| Zero-shot | 82% |
-| Few-shot | 62% |
-| Chain-of-thought | 74% |
-| Fine-tuned (LoRA) | 72% |
-
-These are notebook-reported results and are shown for research context, not recalculated by the web demo.
+- **Team-reported Kaggle score:** 82% for the zero-shot submission on the competition's 200-question test split. This is an externally reported result, not a locally reproduced accuracy measurement.
+- **Reproducible scope:** the checked-in notebook prepares test prompts, runs inference, extracts A-D answers, and exports submission files. Test labels and an exported Kaggle scoring record are not included, so the score cannot be independently verified from this repository alone.
+- **Parsing:** the notebook includes regex-based option repair and answer extraction. No before/after parsing-error measurement is included; no numerical parsing-improvement claim is made.
+- **Web demo:** the prediction endpoint returns a deterministic baseline, not Qwen3 inference or the Kaggle submission results.
 
 ## Team
 
-Agents_1223 — Arpita Mallik and Faozia Fariha (CUET)
+**Agents_1223: Arpita Mallik and Faozia Fariha (CUET).** This is a two-person team project. We developed the competition submission workflow; this repository does not assign individual ownership of its components.
